@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>FSociety - IP Geolocation</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.7.1/dist/leaflet.css" />
+    <style>
+        :root {
+            --primary-color: #00f2ff;
+            --secondary-color: #00bcd4;
+            --accent-color: #ff2ced;
+            --bg-dark: #020024;
+            --bg-medium: rgba(0, 10, 30, 0.85);
+            --text-light: #e0e0e0;
+            --text-lighter: #a0c4ff;
+            --transition-speed: 0.3s;
+            --glow: 0 0 8px rgba(0, 242, 255, 0.5);
+            --shadow: 0 8px 32px rgba(0, 120, 255, 0.15);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            font-family: 'Share Tech Mono', monospace;
+            color: var(--text-light);
+            background-color: var(--bg-dark);
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        /* Fix para el problema de scroll con la rueda del mouse */
+        html {
+            overflow: hidden;
+            touch-action: manipulation;
+        }
+
+        body {
+            min-height: 100vh;
+            min-height: -webkit-fill-available;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 1rem;
+        }
+
+        /* Overlay mejorado */
+        .overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            backdrop-filter: blur(2px);
+            background-color: rgba(0, 5, 20, 0.3);
+            z-index: 1;
+        }
+
+        /* Contenedor principal con mejor manejo de espacio */
+        .container {
+            position: relative;
+            z-index: 2;
+            width: 100%;
+            max-width: 1000px;
+            margin: 1rem auto;
+            padding: 2rem;
+            border-radius: 12px;
+            background-color: var(--bg-medium);
+            box-shadow: var(--shadow);
+            border: 1px solid rgba(0, 120, 255, 0.2);
+            animation: fadeIn 0.8s ease-out;
+            overflow: hidden;
+            max-height: 95vh;
+            overflow-y: auto;
+            scrollbar-width: thin;
+            scrollbar-color: rgba(0, 188, 212, 0.3) var(--bg-medium);
+        }
+
+        .container::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .container::-webkit-scrollbar-track {
+            background: var(--bg-medium);
+        }
+
+        .container::-webkit-scrollbar-thumb {
+            background-color: rgba(0, 188, 212, 0.3);
+            border-radius: 10px;
+            border: 1px solid var(--bg-medium);
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Encabezados con mejor tipografía */
+        h1, h2 {
+            color: var(--primary-color);
+            text-align: center;
+            text-shadow: var(--glow);
+        }
+
+        h1 {
+            font-size: clamp(1.8rem, 5vw, 2.2rem);
+            margin-bottom: 1.5rem;
+            letter-spacing: 1px;
+        }
+
+        h2 {
+            font-size: clamp(1.4rem, 4vw, 1.6rem);
+            margin: 2rem 0 1rem;
+            border-bottom: 1px solid rgba(0, 188, 212, 0.3);
+            padding-bottom: 0.5rem;
+        }
+
+        /* Sección de IP con mejor diseño */
+        .ip-section {
+            text-align: center;
+            margin: 1.5rem 0;
+        }
+
+        .ip-box {
+            font-size: clamp(1.1rem, 4vw, 1.3rem);
+            color: var(--primary-color);
+            padding: 1rem 1.5rem;
+            border-radius: 8px;
+            background-color: rgba(0, 20, 50, 0.6);
+            display: inline-block;
+            border: 1px solid rgba(0, 188, 212, 0.3);
+            margin-bottom: 1rem;
+            min-width: 200px;
+            box-shadow: 0 2px 8px rgba(0, 120, 255, 0.1);
+        }
+
+        /* Formulario de búsqueda mejorado */
+        .search-form {
+            display: flex;
+            width: 100%;
+            margin: 1.5rem 0;
+            gap: 0.5rem;
+        }
+
+        .search-input {
+            flex: 1;
+            padding: 0.8rem 1rem;
+            border: none;
+            border-radius: 50px;
+            background-color: rgba(0, 20, 50, 0.6);
+            color: var(--text-light);
+            border: 1px solid rgba(0, 188, 212, 0.3);
+            outline: none;
+            transition: all var(--transition-speed) ease;
+            font-family: inherit;
+        }
+
+        .search-input:focus {
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 2px rgba(0, 188, 212, 0.3);
+        }
+
+        /* Botones con mejor feedback visual */
+        .btn {
+            padding: 0.8rem 1.5rem;
+            border: none;
+            border-radius: 50px;
+            background: linear-gradient(145deg, rgba(0, 188, 212, 0.2), rgba(0, 120, 255, 0.2));
+            color: var(--text-light);
+            cursor: pointer;
+            transition: all var(--transition-speed) ease;
+            border: 1px solid rgba(0, 188, 212, 0.3);
+            font-family: inherit;
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .btn:hover {
+            background: linear-gradient(145deg, rgba(0, 188, 212, 0.4), rgba(0, 120, 255, 0.4));
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0, 120, 255, 0.2);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        /* Información de geolocalización con mejor grid */
+        .geo-info {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+            gap: 1.2rem;
+            margin: 1.5rem 0;
+        }
+
+        .info-card {
+            background-color: rgba(0, 20, 50, 0.6);
+            padding: 1.2rem;
+            border-radius: 8px;
+            border-left: 3px solid var(--primary-color);
+            transition: transform var(--transition-speed) ease;
+        }
+
+        .info-card:hover {
+            transform: translateY(-3px);
+        }
+
+        .info-card h3 {
+            color: var(--secondary-color);
+            margin-top: 0;
+            font-size: clamp(1rem, 3vw, 1.1rem);
+            border-bottom: 1px solid rgba(0, 188, 212, 0.2);
+            padding-bottom: 0.5rem;
+            margin-bottom: 0.7rem;
+        }
+
+        .info-card p {
+            margin: 0.4rem 0;
+            font-size: clamp(0.8rem, 3vw, 0.95rem);
+            color: var(--text-lighter);
+            line-height: 1.4;
+        }
+
+        /* Mapa con mejor manejo de tamaño */
+        .map-container {
+            width: 100%;
+            margin: 1.5rem 0;
+            border-radius: 8px;
+            overflow: hidden;
+            border: 1px solid rgba(0, 188, 212, 0.3);
+            box-shadow: var(--shadow);
+        }
+
+        #map {
+            width: 100%;
+            height: 400px;
+            min-height: 300px;
+        }
+
+        /* Botón de regreso mejorado */
+        .back-btn {
+            display: block;
+            width: fit-content;
+            margin: 2rem auto 1rem;
+            text-align: center;
+        }
+
+        /* Animaciones de carga y error */
+        .loading {
+            color: var(--secondary-color);
+            font-style: italic;
+            animation: pulse 1.5s infinite ease-in-out;
+            text-align: center;
+            padding: 1rem;
+        }
+
+        .error {
+            color: #ff5252;
+            text-align: center;
+            padding: 1rem;
+            animation: shake 0.5s ease;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 0.7; }
+            50% { opacity: 1; }
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-3px); }
+            40%, 80% { transform: translateX(3px); }
+        }
+
+        /* Responsive mejorado */
+        @media (max-width: 768px) {
+            body {
+                padding: 0.5rem;
+            }
+
+            .container {
+                width: 98%;
+                padding: 1rem;
+                margin: 0.5rem auto;
+                border-radius: 8px;
+            }
+
+            h1 {
+                font-size: 1.8rem;
+            }
+
+            h2 {
+                font-size: 1.4rem;
+            }
+
+            #map {
+                height: 300px;
+            }
+
+            .geo-btn {
+                position: relative;
+                margin: 1.5rem auto;
+                display: block;
+            }
+        }
+
+        @media (min-width: 1200px) {
+            .container {
+                max-width: 1200px;
+            }
+        }
+
+        /* Fuente personalizada */
+        @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap');
+    </style>
+</head>
+<body>
+    <div class="overlay"></div>
+    <div class="container">
+        <h1>IP GEOLOCATION</h1>
+
+        <div class="ip-section">
+            <p>CURRENT IP ADDRESS:</p>
+            <div class="ip-box" id="ip">DETECTING...</div>
+        </div>
+
+        <div class="search-form">
+            <input type="text" class="search-input" id="searchIp" placeholder="Enter IP to search...">
+            <button class="btn" id="searchBtn">SEARCH</button>
+        </div>
+
+        <h2>DETAILED INFORMATION</h2>
+        <div class="geo-info" id="geoInfo">
+            <p class="loading">LOADING DATA...</p>
+        </div>
+
+        <h2>MAP LOCATION</h2>
+        <div class="map-container">
+            <div id="map"></div>
+        </div>
+
+        <button class="btn back-btn" onclick="window.location.href='index.html'">
+            ← BACK TO IP
+        </button>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.7.1/dist/leaflet.js"></script>
+    <script>
+        // Inicializar el mapa con opciones mejoradas
+        const map = L.map('map', {
+            center: [0, 0],
+            zoom: 2,
+            zoomControl: true,
+            scrollWheelZoom: true,
+            wheelPxPerZoomLevel: 120,
+            minZoom: 2,
+            maxZoom: 18,
+            fadeAnimation: true,
+            zoomAnimation: true,
+            markerZoomAnimation: true
+        });
+
+        // Añadir capa de mapa con atributos
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+            maxZoom: 18,
+            tileSize: 512,
+            zoomOffset: -1
+        }).addTo(map);
+
+        // Marcador global
+        let marker = null;
+        let currentPopup = null;
+
+        // Función para obtener información de IP con mejor manejo de errores
+        async function fetchIPInfo(ip = '') {
+            const ipBox = document.getElementById('ip');
+            const geoInfo = document.getElementById('geoInfo');
+
+            // Mostrar estado de carga
+            ipBox.textContent = ip || "DETECTING...";
+            geoInfo.innerHTML = '<p class="loading">LOADING DATA...</p>';
+
+            try {
+                // Mostrar loading en el mapa
+                if (!ip) {
+                    map.setView([0, 0], 2);
+                    if (marker) {
+                        map.removeLayer(marker);
+                        marker = null;
+                    }
+                }
+
+                const url = ip ? `https://ipapi.co/${ip}/json/` : 'https://ipapi.co/json/';
+                const response = await fetch(url);
+
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+
+                const data = await response.json();
+
+                // Actualizar IP
+                ipBox.textContent = data.ip || "UNKNOWN";
+
+                // Mostrar información geográfica
+                geoInfo.innerHTML = `
+                    <div class="info-card">
+                        <h3>ISP</h3>
+                        <p>${data.org || 'NOT AVAILABLE'}</p>
+                    </div>
+                    <div class="info-card">
+                        <h3>COUNTRY</h3>
+                        <p>${data.country_name || 'NOT AVAILABLE'} (${data.country_calling_code || 'N/A'})</p>
+                    </div>
+                    <div class="info-card">
+                        <h3>REGION</h3>
+                        <p>${data.region || 'NOT AVAILABLE'} (${data.region_code || 'N/A'})</p>
+                    </div>
+                    <div class="info-card">
+                        <h3>CITY</h3>
+                        <p>${data.city || 'NOT AVAILABLE'}</p>
+                    </div>
+                    <div class="info-card">
+                        <h3>COORDINATES</h3>
+                        <p>Lat: ${data.latitude || 'N/A'}</p>
+                        <p>Lon: ${data.longitude || 'N/A'}</p>
+                    </div>
+                    <div class="info-card">
+                        <h3>POSTAL CODE</h3>
+                        <p>${data.postal || 'NOT AVAILABLE'}</p>
+                    </div>
+                    <div class="info-card">
+                        <h3>TIME ZONE</h3>
+                        <p>${data.timezone || 'NOT AVAILABLE'}</p>
+                    </div>
+                    <div class="info-card">
+                        <h3>CURRENCY</h3>
+                        <p>${data.currency_name || 'NOT AVAILABLE'} (${data.currency || 'N/A'})</p>
+                    </div>
+                    <div class="info-card">
+                        <h3>LANGUAGES</h3>
+                        <p>${data.languages || 'NOT AVAILABLE'}</p>
+                    </div>
+                `;
+
+                // Actualizar mapa si hay coordenadas
+                if (data.latitude && data.longitude) {
+                    const lat = parseFloat(data.latitude);
+                    const lon = parseFloat(data.longitude);
+
+                    if (!isNaN(lat) && !isNaN(lon)) {
+                        map.setView([lat, lon], 12);
+
+                        if (marker) {
+                            map.removeLayer(marker);
+                        }
+
+                        // Crear marcador con popup mejorado
+                        marker = L.marker([lat, lon]).addTo(map);
+                        const popupContent = `
+                            <div style="text-align: center; font-family: 'Share Tech Mono', monospace;">
+                                <strong>IP: ${data.ip || 'UNKNOWN'}</strong><br>
+                                <strong>Country:</strong> ${data.country_name || 'NOT AVAILABLE'}<br>
+                                <strong>City:</strong> ${data.city || 'NOT AVAILABLE'}<br>
+                                <strong>ISP:</strong> ${data.org || 'NOT AVAILABLE'}
+                            </div>
+                        `;
+
+                        marker.bindPopup(popupContent, {
+                            closeButton: true,
+                            autoClose: false,
+                            className: 'map-popup'
+                        }).openPopup();
+                    }
+                } else {
+                    // Si no hay coordenadas, centrar en vista global
+                    map.setView([0, 0], 2);
+                    if (marker) {
+                        map.removeLayer(marker);
+                        marker = null;
+                    }
+                }
+
+            } catch (error) {
+                console.error("Error fetching IP data:", error);
+                geoInfo.innerHTML = `<p class="error">ERROR: ${error.message}</p>`;
+
+                // Resetear mapa a vista global en caso de error
+                map.setView([0, 0], 2);
+                if (marker) {
+                    map.removeLayer(marker);
+                    marker = null;
+                }
+            }
+        }
+
+        // Evento para buscar IP
+        document.getElementById('searchBtn').addEventListener('click', () => {
+            const ipInput = document.getElementById('searchIp');
+            const ip = ipInput.value.trim();
+
+            if (ip) {
+                fetchIPInfo(ip);
+            } else {
+                document.getElementById('geoInfo').innerHTML =
+                    '<p class="error">PLEASE ENTER A VALID IP ADDRESS</p>';
+            }
+        });
+
+        // Permitir buscar con Enter
+        document.getElementById('searchIp').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                document.getElementById('searchBtn').click();
+            }
+        });
+
+        // Cargar datos al iniciar
+        document.addEventListener('DOMContentLoaded', () => {
+            fetchIPInfo();
+
+            // Fix para el scroll del mapa en móviles
+            if (/Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)) {
+                map.scrollWheelZoom.disable();
+                document.getElementById('map').style.touchAction = 'pan-y';
+            }
+        });
+    </script>
+</body>
+</html>
